@@ -1,0 +1,50 @@
+[
+    {
+        "id": "1",
+        "name": "UltraBook Pro X1",
+        "category": "Laptops",
+        "price": 1499.99,
+        "description": "The thinnest and lightest ultrabook with M2 chip, 16GB RAM, and 512GB SSD. Perfect for professionals on the go.",
+        "image": "https://images.unsplash.com/photo-1517336714731-489689fd1ca4?auto=format&fit=crop&w=500&q=60"
+    },
+    {
+        "id": "2",
+        "name": "GamerZ Beast 17",
+        "category": "Laptops",
+        "price": 2499.99,
+        "description": "High-performance gaming laptop with RTX 4080, 32GB RAM, and 240Hz display. Dominate every game.",
+        "image": "https://images.unsplash.com/photo-1603302576837-6378864aacd5?auto=format&fit=crop&w=500&q=60"
+    },
+    {
+        "id": "3",
+        "name": "NoiseCancel Max Headphones",
+        "category": "Audio",
+        "price": 349.99,
+        "description": "Industry-leading noise cancellation, 30-hour battery life, and premium sound quality.",
+        "image": "https://images.unsplash.com/photo-1505740420928-5e560c06d30e?auto=format&fit=crop&w=500&q=60"
+    },
+    {
+        "id": "4",
+        "name": "SmartWatch Series 9",
+        "category": "Wearables",
+        "price": 399.99,
+        "description": "Advanced health monitoring, always-on retina display, and water resistance up to 50m.",
+        "image": "https://images.unsplash.com/photo-1523275335684-37898b6baf30?auto=format&fit=crop&w=500&q=60"
+    },
+    {
+        "id": "5",
+        "name": "4K OLED TV 55\"",
+        "category": "TV & Home Theater",
+        "price": 1299.99,
+        "description": "Stunning OLED picture quality with infinite contrast and cinematic sound.",
+        "image": "https://images.unsplash.com/photo-1593359677879-a4bb92f829d1?auto=format&fit=crop&w=500&q=60"
+    },
+    {
+        "id": "6",
+        "name": "Wireless Earbuds Pro",
+        "category": "Audio",
+        "price": 199.99,
+        "description": "Active Noise Cancellation, transparency mode, and spatial audio. MagSafe charging case included.",
+        "image": "https://images.unsplash.com/photo-1572569028738-411a78531dad?auto=format&fit=crop&w=500&q=60"
+    }
+]
