@@ -4,7 +4,7 @@ const userInput = document.getElementById('user-input');
 const sendBtn = document.getElementById('send-btn');
 
 // API URL - Assuming backend runs on localhost:8000
-const API_URL = 'http://localhost:8000';
+const API_URL = 'http://localhost:8001';
 
 function setQuery(text) {
     userInput.value = text;
@@ -42,19 +42,25 @@ function createProductCarousel(products) {
     products.forEach(product => {
         const card = document.createElement('div');
         card.className = 'min-w-[240px] w-[240px] glass-panel rounded-xl overflow-hidden flex-shrink-0 snap-center hover:bg-white/5 transition-colors cursor-pointer group';
-        
+
         // Add click listener
         card.onclick = () => showProductDetails(product);
 
         card.innerHTML = `
             <div class="h-32 bg-gray-800 relative overflow-hidden">
                 <img src="${product.image}" alt="${product.name}" class="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500">
+                ${product.discount > 0 ? `<div class="absolute top-2 left-2 bg-red-500 text-white text-xs font-bold px-2 py-1 rounded-lg">-${product.discount}%</div>` : ''}
                 <div class="absolute top-2 right-2 bg-black/60 backdrop-blur-md px-2 py-1 rounded-lg text-xs font-bold text-white">
                     $${product.price}
                 </div>
             </div>
             <div class="p-3">
-                <div class="text-xs text-primary font-semibold mb-1">${product.category}</div>
+                <div class="flex justify-between items-center mb-1">
+                    <div class="text-xs text-primary font-semibold">${product.category}</div>
+                    <div class="flex items-center gap-1 text-xs text-yellow-400">
+                        <span>★</span> ${product.rating || '4.5'}
+                    </div>
+                </div>
                 <h4 class="font-bold text-white mb-1 truncate">${product.name}</h4>
                 <p class="text-xs text-gray-400 line-clamp-2">${product.description}</p>
             </div>
@@ -76,11 +82,28 @@ const modalDescription = document.getElementById('modal-description');
 
 function showProductDetails(product) {
     modalImage.src = product.image;
-    modalPrice.textContent = `$${product.price}`;
-    modalCategory.textContent = product.category;
+
+    // Price Display with MRP
+    if (product.mrp && product.mrp > product.price) {
+        modalPrice.innerHTML = `
+            <span class="text-gray-400 line-through text-lg mr-2">$${product.mrp}</span>
+            <span class="text-white">$${product.price}</span>
+            <span class="ml-2 text-sm bg-red-500 text-white px-2 py-0.5 rounded-full">-${product.discount}% OFF</span>
+        `;
+    } else {
+        modalPrice.textContent = `$${product.price}`;
+    }
+
+    modalCategory.innerHTML = `
+        ${product.category} 
+        <span class="text-gray-400 mx-2">•</span> 
+        <span class="text-yellow-400">★ ${product.rating || '4.5'}</span> 
+        <span class="text-gray-500 text-xs">(${product.reviews || '120'} reviews)</span>
+    `;
+
     modalTitle.textContent = product.name;
     modalDescription.textContent = product.description;
-    
+
     modal.classList.remove('hidden');
     // Small delay to allow display:block to apply before opacity transition
     setTimeout(() => {
@@ -94,17 +117,79 @@ function closeModal() {
     modal.classList.add('opacity-0');
     modalContent.classList.remove('scale-100');
     modalContent.classList.add('scale-95');
-    
+
     setTimeout(() => {
         modal.classList.add('hidden');
     }, 300);
 }
 
 // Close modal when clicking outside
-window.onclick = function(event) {
+window.onclick = function (event) {
     if (event.target == modal) {
         closeModal();
     }
+}
+
+// Cart Logic
+function updateCartCount() {
+    const cart = JSON.parse(localStorage.getItem('cart') || '[]');
+    const count = cart.length;
+    const cartCountElement = document.getElementById('cart-count');
+    if (cartCountElement) {
+        cartCountElement.textContent = count;
+    }
+}
+
+function addToCart() {
+    const btn = document.getElementById('add-to-cart-btn');
+    if (!btn) return;
+
+    const originalText = btn.textContent;
+
+    // Add to localStorage
+    const product = {
+        title: modalTitle.textContent,
+        price: modalPrice.textContent,
+        category: modalCategory.textContent,
+        image: modalImage.src
+    };
+
+    const cart = JSON.parse(localStorage.getItem('cart') || '[]');
+    cart.push(product);
+    localStorage.setItem('cart', JSON.stringify(cart));
+
+    // Update UI
+    updateCartCount();
+
+    // Visual feedback
+    btn.textContent = "Added! ✓";
+    btn.classList.remove('from-primary', 'to-secondary');
+    btn.classList.add('from-green-500', 'to-emerald-600');
+
+    // Reset button after 2 seconds
+    setTimeout(() => {
+        btn.textContent = originalText;
+        btn.classList.add('from-primary', 'to-secondary');
+        btn.classList.remove('from-green-500', 'to-emerald-600');
+    }, 2000);
+}
+
+// Initialize cart count on load
+document.addEventListener('DOMContentLoaded', updateCartCount);
+
+// Attach click handler to the Add to Cart button
+const addToCartBtn = document.getElementById('add-to-cart-btn');
+if (addToCartBtn) {
+    addToCartBtn.onclick = addToCart;
+} else {
+    // Fallback for when modal is dynamically updated, though ID should be static in HTML
+    // We'll delegate or re-attach if needed, but for now static binding works 
+    // since the button is in the static HTML structure
+    document.addEventListener('click', function (e) {
+        if (e.target && e.target.id === 'add-to-cart-btn') {
+            addToCart();
+        }
+    });
 }
 
 function createLoadingBubble() {

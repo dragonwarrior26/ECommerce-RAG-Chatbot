@@ -3,6 +3,7 @@ import numpy as np
 from openai import OpenAI
 from typing import List, Dict, Any
 import os
+import chromadb
 
 # Initialize OpenAI Client
 # In a real production app, use os.environ.get("OPENAI_API_KEY")
@@ -13,7 +14,17 @@ class RAGEngine:
     def __init__(self, data_path: str = "backend/data/products.json"):
         self.data_path = data_path
         self.products = self._load_products()
-        self.embeddings = self._embed_products()
+        
+        # Initialize ChromaDB
+        self.chroma_client = chromadb.Client()
+        self.collection = self.chroma_client.get_or_create_collection(name="products")
+        
+        # Populate Vector DB if empty
+        if self.collection.count() == 0:
+            print("Initializing Vector Database... This may take a while for 10k products.")
+            self._index_products()
+        else:
+            print(f"Vector Database loaded with {self.collection.count()} products.")
 
     def _load_products(self) -> List[Dict[str, Any]]:
         if not os.path.exists(self.data_path):
@@ -21,43 +32,61 @@ class RAGEngine:
         with open(self.data_path, 'r') as f:
             return json.load(f)
 
-    def _get_embedding(self, text: str) -> List[float]:
+    def _get_embeddings_batch(self, texts: List[str]) -> List[List[float]]:
         try:
-            text = text.replace("\n", " ")
-            return client.embeddings.create(input=[text], model="text-embedding-3-small").data[0].embedding
+            # Replace newlines
+            texts = [t.replace("\n", " ") for t in texts]
+            response = client.embeddings.create(input=texts, model="text-embedding-3-small")
+            return [data.embedding for data in response.data]
         except Exception as e:
-            print(f"OpenAI Embedding Error: {e}. Using mock embedding.")
-            # Return a random vector of size 1536 (standard for text-embedding-3-small)
-            return np.random.rand(1536).tolist()
+            print(f"OpenAI Embedding Error: {e}. Using mock embeddings.")
+            # Fallback: Random embeddings
+            return [np.random.rand(1536).tolist() for _ in texts]
 
-    def _embed_products(self) -> np.ndarray:
-        embeddings = []
-        for p in self.products:
-            text = f"{p['name']} {p['description']} {p['category']}"
-            embeddings.append(self._get_embedding(text))
+    def _index_products(self):
+        batch_size = 100
+        total_products = len(self.products)
         
-        return np.array(embeddings)
+        for i in range(0, total_products, batch_size):
+            batch = self.products[i:i+batch_size]
+            ids = [p['id'] for p in batch]
+            documents = [f"{p['name']} {p['description']} {p['category']}" for p in batch]
+            metadatas = [{"price": p['price'], "category": p['category'], "rating": p.get('rating', 0)} for p in batch]
+            
+            print(f"Embedding batch {i}/{total_products}...")
+            embeddings = self._get_embeddings_batch(documents)
+            
+            self.collection.add(
+                ids=ids,
+                embeddings=embeddings,
+                metadatas=metadatas,
+                documents=documents
+            )
+        print("Vector Database Indexing Complete.")
 
     def search(self, query: str, top_k: int = 3) -> List[Dict[str, Any]]:
-        if len(self.products) == 0:
-            return []
-        
-        query_embedding = self._get_embedding(query)
-        
-        # Calculate cosine similarity
         try:
-            similarities = np.dot(self.embeddings, query_embedding) / (
-                np.linalg.norm(self.embeddings, axis=1) * np.linalg.norm(query_embedding)
-            )
-            # Get top k indices
-            top_indices = np.argsort(similarities)[-top_k:][::-1]
+            # Generate query embedding
+            query_embedding = self._get_embeddings_batch([query])[0]
             
-            results = []
-            for idx in top_indices:
-                results.append(self.products[idx])
-            return results
+            results = self.collection.query(
+                query_embeddings=[query_embedding],
+                n_results=top_k
+            )
+            
+            # Map results back to full product data
+            retrieved_products = []
+            if results['ids']:
+                for id in results['ids'][0]:
+                    # Find product by ID (In production, fetch from DB by ID)
+                    product = next((p for p in self.products if p['id'] == id), None)
+                    if product:
+                        retrieved_products.append(product)
+            
+            return retrieved_products
+            
         except Exception as e:
-            print(f"Search Error: {e}. Returning all products.")
+            print(f"Search Error: {e}. Returning fallback products.")
             return self.products[:top_k]
 
     def generate_response(self, query: str, retrieved_products: List[Dict[str, Any]]) -> str:
